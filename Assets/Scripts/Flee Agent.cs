@@ -24,6 +24,10 @@ public class FleeAgent : MonoBehaviour
     [SerializeField] private LayerMask playerLayer;
     [SerializeField] private LayerMask npcLayer;
 
+    //Variables usadas para la optimización
+    private float avoidanceTimer;
+    private Vector3 currentSteering;
+
     private void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
@@ -35,9 +39,17 @@ public class FleeAgent : MonoBehaviour
         NextPatrolZone();
         DestinationReached();
 
-        Vector3 steering = CalculateAvoidance();
-        Vector3 velocity = agent.desiredVelocity + steering;
+        //Calculo de Steering Forces
+        avoidanceTimer += Time.deltaTime;
+        if (avoidanceTimer >= 0.05f)
+        {
+            currentSteering = CalculateAvoidance();
+            avoidanceTimer = 0f;
+        }
+        Vector3 velocity = agent.desiredVelocity + currentSteering;
+
         velocity.y = 0;
+
         agent.velocity = Vector3.ClampMagnitude(velocity, agent.speed);
     }
 
@@ -77,11 +89,9 @@ public class FleeAgent : MonoBehaviour
                     destination = PatrolZone6.transform.position;
                     break;
             }
-            zoneReached = false;
-        }
-        else
-        {
+
             agent.SetDestination(destination);
+            zoneReached = false;
         }
     }
 
@@ -89,7 +99,7 @@ public class FleeAgent : MonoBehaviour
     {
         float distance = Vector3.Distance(transform.position, destination);
 
-        if (distance <= 3f)
+        if (distance <= 5f) //La distancia debe ser grande porque con los Steering Forces a veces se quedan cerca del punto pero se repelen, de modo que les cuesta llegar
         {
             zoneReached = true;
         }
